@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cash Flow Tracker</title>
+<style>
+  :root{
+    --ink:#0B1F1B;
+    --panel:#0F2B25;
+    --panel-2:#123A31;
+    --line:#1E4A3E;
+    --accent:#2FD6A7;
+    --accent-dim:#1B8F6E;
+    --danger:#E96B5A;
+    --text:#EAF3EF;
+    --text-dim:#9FC4B7;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--ink);
+    color:var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    min-height:100vh;
+  }
+  .ledger-top{
+    background: linear-gradient(180deg, var(--panel) 0%, var(--ink) 100%);
+    border-bottom:1px solid var(--line);
+    padding: 28px 20px 20px;
+  }
+  .wrap{max-width:760px;margin:0 auto;}
+  .brand{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;}
+  .brand h1{font-family:'Courier New', monospace;letter-spacing:0.5px;font-size:22px;margin:0;color:var(--text);}
+  .brand h1 span{color:var(--accent);}
+  .status-pill{font-size:11px;padding:5px 10px;border-radius:20px;border:1px solid var(--line);color:var(--text-dim);background:rgba(255,255,255,0.02);}
+  .status-pill.live{color:var(--accent);border-color:var(--accent-dim);}
+  .status-pill.off{color:var(--danger);border-color:var(--danger);}
+  .sub{color:var(--text-dim);font-size:13px;margin-top:6px;}
+
+  .tabs{
+    display:flex;gap:4px;max-width:760px;margin:18px auto 0;padding:0 20px 4px;
+    overflow-x:auto; -webkit-overflow-scrolling:touch;
+  }
+  .tab{
+    flex:0 0 auto;text-align:center;padding:10px 14px;background:var(--panel);
+    border:1px solid var(--line);border-bottom:none;color:var(--text-dim);
+    font-size:12.5px;font-weight:600;letter-spacing:0.3px;cursor:pointer;
+    border-radius:8px 8px 0 0;transition:all .15s ease;white-space:nowrap;
+  }
+  .tab.active{background:var(--panel-2);color:var(--accent);}
+  .tab:hover{color:var(--text);}
+
+  main{max-width:760px;margin:0 auto;padding:0 20px 60px;}
+  .card{background:var(--panel-2);border:1px solid var(--line);border-radius:0 8px 8px 8px;padding:22px;}
+  .field{margin-bottom:16px;}
+  label{display:block;font-size:12px;text-transform:uppercase;letter-spacing:0.6px;color:var(--text-dim);margin-bottom:6px;}
+  input, select, textarea{
+    width:100%;background:var(--ink);border:1px solid var(--line);color:var(--text);
+    padding:11px 12px;border-radius:6px;font-size:14px;font-family:inherit;
+  }
+  input:focus, select:focus, textarea:focus{outline:none;border-color:var(--accent);}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+  .row3{display:grid;grid-template-columns:2fr 1fr auto;gap:10px;align-items:end;}
+  textarea{resize:vertical;min-height:60px;}
+
+  .toggle-row{display:flex;align-items:center;gap:10px;margin:4px 0 16px;padding:12px 14px;background:var(--ink);border:1px solid var(--line);border-radius:6px;}
+  .toggle-row input[type="checkbox"]{width:auto;accent-color:var(--accent);}
+  .toggle-row label{margin:0;text-transform:none;font-size:13.5px;color:var(--text);letter-spacing:0;}
+
+  .split-box{display:none;border:1px dashed var(--accent-dim);border-radius:8px;padding:14px;margin-bottom:16px;background:rgba(47,214,167,0.04);}
+  .split-box.open{display:block;}
+  .split-person{display:grid;grid-template-columns:2fr 1fr auto;gap:8px;margin-bottom:8px;align-items:center;}
+  .split-person input{padding:9px 10px;font-size:13px;}
+  .split-remove{background:transparent;border:1px solid var(--danger);color:var(--danger);border-radius:6px;padding:8px 10px;cursor:pointer;font-size:12px;}
+  .split-summary{font-size:12px;color:var(--text-dim);margin-top:6px;}
+  .split-summary.bad{color:var(--danger);}
+  .small-btn{background:transparent;border:1px solid var(--accent-dim);color:var(--accent);border-radius:6px;padding:8px 12px;font-size:12px;cursor:pointer;margin-top:4px;}
+  .small-btn:hover{background:rgba(47,214,167,0.08);}
+
+  button.submit{
+    width:100%;background:var(--accent);color:#06231C;border:none;padding:14px;
+    font-size:15px;font-weight:700;letter-spacing:0.3px;border-radius:6px;cursor:pointer;
+    margin-top:6px;transition:transform .1s ease, background .15s ease;
+  }
+  button.submit:hover{background:#3EEBBC;}
+  button.submit:active{transform:scale(0.99);}
+  button.submit:disabled{opacity:0.5;cursor:not-allowed;}
+
+  .msg{margin-top:14px;padding:11px 14px;border-radius:6px;font-size:13px;display:none;}
+  .msg.ok{display:block;background:rgba(47,214,167,0.12);border:1px solid var(--accent-dim);color:var(--accent);}
+  .msg.err{display:block;background:rgba(233,107,90,0.12);border:1px solid var(--danger);color:var(--danger);}
+
+  .config-banner{
+    background:rgba(233,107,90,0.1);border:1px solid var(--danger);color:#F4C4BC;
+    padding:14px 16px;border-radius:8px;font-size:13px;margin-bottom:18px;line-height:1.5;
+  }
+  .config-banner code{background:rgba(0,0,0,0.3);padding:2px 6px;border-radius:4px;}
+
+  .hint{font-size:11.5px;color:var(--text-dim);margin-top:-10px;margin-bottom:16px;line-height:1.4;}
+
+  .recent{margin-top:26px;}
+  .recent h3{font-size:12px;text-transform:uppercase;letter-spacing:0.6px;color:var(--text-dim);margin:0 0 10px;}
+  .recent ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;}
+  .recent li{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--text-dim);border-bottom:1px dashed var(--line);padding-bottom:8px;}
+  .recent li span.amt{color:var(--text);font-weight:600;}
+  footer{max-width:760px;margin:0 auto;padding:0 20px 40px;color:var(--text-dim);font-size:11px;text-align:center;}
+  @media (max-width:480px){ .row2{grid-template-columns:1fr;} .row3{grid-template-columns:1fr;} }
+</style>
+</head>
+<body>
+
+<div class="ledger-top">
+  <div class="wrap">
+    <div class="brand">
+      <h1>Cash<span>Flow</span> Log</h1>
+      <span id="statusPill" class="status-pill off">checking connection…</span>
+    </div>
+    <div class="sub">Every entry below is written straight into your Google Sheet — Accounts, Income, Expenses, Cards, Debts, Splits, Investments and Goals.</div>
+  </div>
+</div>
+
+<div class="tabs">
+  <div class="tab active" data-tab="Income">Income</div>
+  <div class="tab" data-tab="Expenses">Expense</div>
+  <div class="tab" data-tab="CardPayments">Card Payment</div>
+  <div class="tab" data-tab="Debts">Debt</div>
+  <div class="tab" data-tab="Splits">Split / IOU</div>
+  <div class="tab" data-tab="Investments">Investment</div>
+  <div class="tab" data-tab="Goals">Goal</div>
+  <div class="tab" data-tab="Accounts">Account/Card</div>
+</div>
+
+<main>
+  <div class="card">
+
+    <div id="configBanner" class="config-banner" style="display:none;">
+      Not connected yet. Open <code>tracker.html</code> in a text editor and set
+      <code>SCRIPT_URL</code> at the top of the script to your deployed Google Apps Script
+      Web App URL. See SETUP_INSTRUCTIONS.md / the README tab in the workbook for full steps.
+    </div>
+
+    <!-- INCOME -->
+    <form id="form-Income" class="entry-form">
+      <div class="field"><label>Date</label><input type="date" name="date" required></div>
+      <div class="field"><label>Source</label><input type="text" name="source" placeholder="e.g. Salary - Employer Pvt Ltd" required></div>
+      <div class="row2">
+        <div class="field">
+          <label>Category</label>
+          <select name="category" required>
+            <option value="">Select…</option>
+            <option>Salary</option><option>Freelance/Consulting</option><option>Business Income</option>
+            <option>Rental Income</option><option>Interest/Dividends</option><option>Bonus</option>
+            <option>Gift</option><option>Other</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Credited To</label>
+          <select name="account" class="account-select" required></select>
+        </div>
+      </div>
+      <div class="field"><label>Amount (₹)</label><input type="number" name="amount" step="0.01" min="0" required></div>
+      <div class="field"><label>Notes (optional)</label><textarea name="notes"></textarea></div>
+      <button type="submit" class="submit">Log Income</button>
+    </form>
+
+    <!-- EXPENSES (with split toggle) -->
+    <form id="form-Expenses" class="entry-form" style="display:none;">
+      <div class="field"><label>Date</label><input type="date" name="date" required></div>
+      <div class="row2">
+        <div class="field">
+          <label>Category</label>
+          <select name="category" required>
+            <option value="">Select…</option>
+            <option>Housing/Rent</option><option>Groceries</option><option>Utilities</option>
+            <option>Transport</option><option>Dining Out</option><option>Health & Fitness</option>
+            <option>Entertainment</option><option>Shopping</option><option>Education</option>
+            <option>Insurance</option><option>EMI/Debt Payment</option><option>Travel</option><option>Other</option>
+          </select>
+        </div>
+        <div class="field"><label>Subcategory</label><input type="text" name="subcategory" placeholder="e.g. Supermarket"></div>
+      </div>
+      <div class="row2">
+        <div class="field"><label>Total Amount (₹)</label><input type="number" name="amount" id="exp-amount" step="0.01" min="0" required></div>
+        <div class="field">
+          <label>Payment Method</label>
+          <select name="paymentMethod" required>
+            <option value="">Select…</option>
+            <option>Cash</option><option>UPI</option><option>Debit Card</option>
+            <option>Credit Card</option><option>Net Banking</option><option>Auto-Debit</option>
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label>Account / Card Used</label>
+        <select name="account" class="account-select" required></select>
+      </div>
+
+      <div class="toggle-row">
+        <input type="checkbox" id="split-toggle">
+        <label for="split-toggle">Split this expense with friends/family</label>
+      </div>
+
+      <div class="split-box" id="split-box">
+        <div class="field" style="margin-bottom:10px;">
+          <label>Number of other people to split with</label>
+          <input type="number" id="split-count" min="1" max="10" value="1">
+        </div>
+        <button type="button" class="small-btn" id="split-generate">Set up split rows</button>
+        <button type="button" class="small-btn" id="split-equal" style="margin-left:8px;">Split remaining equally</button>
+        <div id="split-people" style="margin-top:12px;"></div>
+        <div class="split-summary" id="split-summary"></div>
+      </div>
+
+      <div class="field"><label>Notes (optional)</label><textarea name="notes"></textarea></div>
+      <button type="submit" class="submit">Log Expense</button>
+    </form>
+
+    <!-- CARD PAYMENTS -->
+    <form id="form-CardPayments" class="entry-form" style="display:none;">
+      <div class="field"><label>Date</label><input type="date" name="date" required></div>
+      <div class="field">
+        <label>Card</label>
+        <select name="cardName" class="card-select" required></select>
+      </div>
+      <div class="row2">
+        <div class="field"><label>Amount Paid (₹)</label><input type="number" name="amount" step="0.01" min="0" required></div>
+        <div class="field">
+          <label>Paid From</label>
+          <select name="paidFrom" class="bank-select" required></select>
+        </div>
+      </div>
+      <div class="field"><label>Notes (optional)</label><textarea name="notes"></textarea></div>
+      <div class="hint">Reduces the card's outstanding balance and reduces the paying account's balance on the Accounts tab.</div>
+      <button type="submit" class="submit">Log Card Payment</button>
+    </form>
+
+    <!-- DEBTS -->
+    <form id="form-Debts" class="entry-form" style="display:none;">
+      <div class="field"><label>Date</label><input type="date" name="date" required></div>
+      <div class="row2">
+        <div class="field"><label>Debt Name</label><input type="text" name="debtName" placeholder="e.g. Car Loan - HDFC" required></div>
+        <div class="field">
+          <label>Type</label>
+          <select name="debtType" required>
+            <option value="">Select…</option>
+            <option>Home Loan</option><option>Auto Loan</option><option>Personal Loan</option>
+            <option>Education Loan</option><option>Other</option>
+          </select>
+        </div>
+      </div>
+      <div class="row2">
+        <div class="field"><label>Principal (₹)</label><input type="number" name="principal" step="0.01" min="0" required></div>
+        <div class="field"><label>Interest Rate (% p.a.)</label><input type="number" name="interestRate" step="0.01" min="0" required></div>
+      </div>
+      <div class="row2">
+        <div class="field"><label>EMI / Scheduled Payment (₹)</label><input type="number" name="emi" step="0.01" min="0" required></div>
+        <div class="field"><label>Amount Paid This Entry (₹)</label><input type="number" name="amountPaid" step="0.01" min="0" required></div>
+      </div>
+      <div class="field"><label>Notes (optional)</label><textarea name="notes"></textarea></div>
+      <div class="hint">For loans and EMIs only — credit cards are logged under Card Payment instead.</div>
+      <button type="submit" class="submit">Log Debt Payment</button>
+    </form>
+
+    <!-- STANDALONE SPLIT / IOU -->
+    <form id="form-Splits" class="entry-form" style="display:none;">
+      <div class="field"><label>Date</label><input type="date" name="date" required></div>
+      <div class="field"><label>Description</label><input type="text" name="description" placeholder="e.g. Cash lent for cab" required></div>
+      <div class="row2">
+        <div class="field"><label>Person</label><input type="text" name="person" placeholder="e.g. Rahul" required></div>
+        <div class="field"><label>Amount They Owe You (₹)</label><input type="number" name="amountOwed" step="0.01" min="0" required></div>
+      </div>
+      <div class="field">
+        <label>Status</label>
+        <select name="status">
+          <option>Pending</option>
+          <option>Received</option>
+        </select>
+      </div>
+      <div class="field"><label>Notes (optional)</label><textarea name="notes"></textarea></div>
+      <div class="hint">Use this for a direct IOU not tied to a logged expense (e.g. cash you lent). To split an actual expense, use the toggle inside the Expense form instead.</div>
+      <button type="submit" class="submit">Log IOU</button>
+    </form>
+
+    <!-- INVESTMENTS -->
+    <form id="form-Investments" class="entry-form" style="display:none;">
+      <div class="field"><label>Date Added</label><input type="date" name="date" required></div>
+      <div class="row2">
+        <div class="field">
+          <label>Type</label>
+          <select name="type" id="inv-type" required>
+            <option value="">Select…</option>
+            <option>Stock</option>
+            <option>Mutual Fund</option>
+          </select>
+        </div>
+        <div class="field"><label>Name</label><input type="text" name="name" placeholder="e.g. Tata Consultancy Services" required></div>
+      </div>
+      <div class="field">
+        <label id="symbol-label">Symbol / Scheme Code</label>
+        <input type="text" name="symbol" id="inv-symbol" placeholder="e.g. NSE:TCS or AMFI scheme code" required>
+      </div>
+      <div id="symbol-hint" class="hint">Stocks: exchange-prefixed symbol, e.g. NSE:TCS (India) or NASDAQ:AAPL (US) — price pulls automatically via Google Finance. Mutual funds: AMFI scheme code (look it up at mfapi.in) — refresh NAV anytime from the sheet's "Finance Tracker > Refresh Fund Prices" menu.</div>
+      <div class="row2">
+        <div class="field"><label>Quantity / Units</label><input type="number" name="quantity" step="0.0001" min="0" required></div>
+        <div class="field"><label>Buy Price (per unit, ₹)</label><input type="number" name="buyPrice" step="0.01" min="0" required></div>
+      </div>
+      <div class="field"><label>Notes (optional)</label><textarea name="notes"></textarea></div>
+      <button type="submit" class="submit">Log Investment</button>
+    </form>
+
+    <!-- GOALS -->
+    <form id="form-Goals" class="entry-form" style="display:none;">
+      <div class="field"><label>Goal Name</label><input type="text" name="goalName" placeholder="e.g. Emergency Fund" required></div>
+      <div class="row2">
+        <div class="field"><label>Target Amount (₹)</label><input type="number" name="targetAmount" step="0.01" min="0" required></div>
+        <div class="field"><label>Target Date</label><input type="date" name="targetDate" required></div>
+      </div>
+      <div class="row2">
+        <div class="field"><label>Amount Saved So Far (₹)</label><input type="number" name="amountSaved" step="0.01" min="0" required></div>
+        <div class="field"><label>Monthly Contribution (₹)</label><input type="number" name="monthlyContribution" step="0.01" min="0" required></div>
+      </div>
+      <div class="field"><label>Notes (optional)</label><textarea name="notes"></textarea></div>
+      <button type="submit" class="submit">Save Goal</button>
+    </form>
+
+    <!-- ACCOUNTS / CARDS -->
+    <form id="form-Accounts" class="entry-form" style="display:none;">
+      <div class="field"><label>Account / Card Name</label><input type="text" name="accountName" placeholder="e.g. HDFC Savings or HDFC Regalia Credit Card" required></div>
+      <div class="row2">
+        <div class="field">
+          <label>Type</label>
+          <select name="type" id="acct-type" required>
+            <option value="">Select…</option>
+            <option>Bank</option><option>Cash</option><option>Wallet</option><option>Credit Card</option>
+          </select>
+        </div>
+        <div class="field"><label>Institution</label><input type="text" name="institution" placeholder="e.g. HDFC Bank"></div>
+      </div>
+      <div class="row2">
+        <div class="field"><label id="opening-label">Opening Balance (₹)</label><input type="number" name="openingBalance" step="0.01" required></div>
+        <div class="field" id="limit-field" style="display:none;"><label>Credit Limit (₹)</label><input type="number" name="creditLimit" step="0.01" min="0"></div>
+      </div>
+      <div class="field"><label>Notes (optional)</label><textarea name="notes"></textarea></div>
+      <div class="hint">Add every account/card once. After that, just pick it from the dropdowns in the other tabs — balances update automatically.</div>
+      <button type="submit" class="submit">Save Account/Card</button>
+    </form>
+
+    <div id="formMsg" class="msg"></div>
+
+    <div class="recent" id="recentWrap" style="display:none;">
+      <h3>Recently logged this session</h3>
+      <ul id="recentList"></ul>
+    </div>
+  </div>
+</main>
+
+<footer>Data is written directly to your Google Sheet via Apps Script. No data is stored anywhere else.</footer>
+
+<script>
+/* ======================================================================
+   1. CONFIG
+   ====================================================================== */
+const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyi29xvKplMjrSSvMpb7GO6mRVj7OBLKdbtMUYtjnc_r9WQUp2Sbye_f0Tsvl8aoQbGxw/exec";
+
+/* Local list of your accounts/cards for the dropdowns. Keep this in sync
+   with the Accounts tab in the sheet (add/remove entries in both places).
+   Type "Credit Card" rows are treated as cards; everything else as banks. */
+const ACCOUNTS = [
+  { name: "HSBC Salary", type: "Bank" },
+  { name: "SBI Loan", type: "Bank" },
+  { name: "ICICI Savings", type: "Bank" },
+  { name: "SBI Elite", type: "Credit Card" },
+  { name: "ICICI Sapphiro", type: "Credit Card" },
+  { name: "ICICI Platinum", type: "Credit Card" },
+  { name: "Neo Forex", type: "Forex" },
+  { name: "ICICI Forex", type: "Forex" },
+  { name: "HSBC Live +", type: "Credit Card" },
+  { name: "PF Account", type: "Pension" },
+];
+
+/* ====================================================================== */
+
+const recentEntries = [];
+
+function todayISO(){ return new Date().toISOString().slice(0,10); }
+function initDates(){ document.querySelectorAll('input[type="date"]').forEach(el => el.value = todayISO()); }
+
+function populateAccountDropdowns(){
+  const all = ACCOUNTS.map(a => a.name);
+  const banks = ACCOUNTS.filter(a => a.type !== "Credit Card").map(a => a.name);
+  const cards = ACCOUNTS.filter(a => a.type === "Credit Card").map(a => a.name);
+
+  document.querySelectorAll('select.account-select').forEach(sel => fillSelect(sel, all));
+  document.querySelectorAll('select.bank-select').forEach(sel => fillSelect(sel, banks));
+  document.querySelectorAll('select.card-select').forEach(sel => fillSelect(sel, cards));
+}
+function fillSelect(sel, options){
+  sel.innerHTML = '<option value="">Select…</option>' + options.map(o => `<option>${o}</option>`).join('');
+}
+
+function switchTab(tabName){
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tabName));
+  document.querySelectorAll('.entry-form').forEach(f => f.style.display = (f.id === 'form-' + tabName) ? 'block' : 'none');
+  hideMsg();
+}
+document.querySelectorAll('.tab').forEach(tab => tab.addEventListener('click', () => switchTab(tab.dataset.tab)));
+
+function showMsg(text, ok){
+  const el = document.getElementById('formMsg');
+  el.textContent = text;
+  el.className = 'msg ' + (ok ? 'ok' : 'err');
+}
+function hideMsg(){ document.getElementById('formMsg').className = 'msg'; }
+
+function setConnectionStatus(){
+  const pill = document.getElementById('statusPill');
+  const banner = document.getElementById('configBanner');
+  const notConfigured = !SCRIPT_URL || SCRIPT_URL.indexOf('PASTE_YOUR') === 0;
+  if(notConfigured){
+    pill.textContent = 'not connected';
+    pill.className = 'status-pill off';
+    banner.style.display = 'block';
+    document.querySelectorAll('button.submit').forEach(b => b.disabled = true);
+  } else {
+    pill.textContent = 'connected to sheet';
+    pill.className = 'status-pill live';
+    banner.style.display = 'none';
+  }
+}
+
+function formDataToObject(form){
+  const obj = {};
+  new FormData(form).forEach((v,k) => obj[k] = v);
+  return obj;
+}
+
+function addRecent(sheet, label, amount){
+  recentEntries.unshift({sheet, label, amount});
+  if(recentEntries.length > 6) recentEntries.pop();
+  const wrap = document.getElementById('recentWrap');
+  const list = document.getElementById('recentList');
+  wrap.style.display = 'block';
+  list.innerHTML = recentEntries.map(e =>
+    `<li><span>[${e.sheet}] ${e.label}</span><span class="amt">${e.amount !== null && e.amount !== undefined && e.amount !== '' ? '₹' + Number(e.amount).toLocaleString('en-IN') : ''}</span></li>`
+  ).join('');
+}
+
+async function submitEntry(sheetName, payload, form, label, amount){
+  const btn = form.querySelector('button.submit');
+  btn.disabled = true;
+  const originalText = btn.textContent;
+  btn.textContent = 'Saving…';
+  try{
+    await fetch(SCRIPT_URL, {
+      method: 'POST',
+      mode: 'no-cors', // Apps Script web apps redirect on POST; browser can't read the
+                        // response back for a simple static page like this one, so we
+                        // optimistically report success and treat the sheet as source of truth.
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload)
+    });
+    showMsg('Saved to your Google Sheet ✓', true);
+    addRecent(sheetName, label, amount);
+    form.reset();
+    initDates();
+    if(form.id === 'form-Expenses') resetSplitBox();
+  } catch(err){
+    showMsg('Could not reach the sheet. Check SCRIPT_URL and your internet connection.', false);
+    console.error(err);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = originalText;
+  }
+}
+
+/* ---------------- Income / Debts / Splits / Investments / Goals ---------------- */
+
+document.getElementById('form-Income').addEventListener('submit', function(e){
+  e.preventDefault();
+  const data = formDataToObject(this);
+  submitEntry('Income', { sheet: 'Income', ...data }, this, data.source, data.amount);
+});
+
+document.getElementById('form-CardPayments').addEventListener('submit', function(e){
+  e.preventDefault();
+  const data = formDataToObject(this);
+  submitEntry('Card Payments', { sheet: 'Card Payments', ...data }, this, data.cardName, data.amount);
+});
+
+document.getElementById('form-Debts').addEventListener('submit', function(e){
+  e.preventDefault();
+  const data = formDataToObject(this);
+  submitEntry('Debts', { sheet: 'Debts', ...data }, this, data.debtName, data.amountPaid);
+});
+
+document.getElementById('form-Splits').addEventListener('submit', function(e){
+  e.preventDefault();
+  const data = formDataToObject(this);
+  submitEntry('Splits - IOUs', { sheet: 'Splits - IOUs', ...data }, this, data.person, data.amountOwed);
+});
+
+document.getElementById('form-Investments').addEventListener('submit', function(e){
+  e.preventDefault();
+  const data = formDataToObject(this);
+  submitEntry('Investments', { sheet: 'Investments', ...data }, this, data.name, data.quantity * data.buyPrice);
+});
+
+document.getElementById('form-Goals').addEventListener('submit', function(e){
+  e.preventDefault();
+  const data = formDataToObject(this);
+  submitEntry('Goals', { sheet: 'Goals', ...data }, this, data.goalName, data.amountSaved);
+});
+
+document.getElementById('form-Accounts').addEventListener('submit', function(e){
+  e.preventDefault();
+  const data = formDataToObject(this);
+  submitEntry('Accounts', { sheet: 'Accounts', ...data }, this, data.accountName, data.openingBalance)
+    .then(() => {
+      // keep the local dropdown list in sync for this session
+      if(!ACCOUNTS.find(a => a.name === data.accountName)){
+        ACCOUNTS.push({ name: data.accountName, type: data.type });
+        populateAccountDropdowns();
+      }
+    });
+});
+
+/* ---------------- Investments: label swaps by type ---------------- */
+document.getElementById('inv-type').addEventListener('change', function(){
+  const label = document.getElementById('symbol-label');
+  const hint = document.getElementById('symbol-hint');
+  const symbolInput = document.getElementById('inv-symbol');
+  if(this.value === 'Mutual Fund'){
+    label.textContent = 'AMFI Scheme Code';
+    symbolInput.placeholder = 'e.g. 122639';
+  } else {
+    label.textContent = 'Exchange-Prefixed Symbol';
+    symbolInput.placeholder = 'e.g. NSE:TCS or NASDAQ:AAPL';
+  }
+});
+
+/* ---------------- Accounts: show/hide credit-limit field ---------------- */
+document.getElementById('acct-type').addEventListener('change', function(){
+  const limitField = document.getElementById('limit-field');
+  const openingLabel = document.getElementById('opening-label');
+  if(this.value === 'Credit Card'){
+    limitField.style.display = 'block';
+    openingLabel.textContent = 'Opening Outstanding (₹)';
+  } else {
+    limitField.style.display = 'none';
+    openingLabel.textContent = 'Opening Balance (₹)';
+  }
+});
+
+/* ---------------- Split expense feature ---------------- */
+const splitToggle = document.getElementById('split-toggle');
+const splitBox = document.getElementById('split-box');
+const splitPeopleWrap = document.getElementById('split-people');
+const splitSummary = document.getElementById('split-summary');
+
+splitToggle.addEventListener('change', function(){
+  splitBox.classList.toggle('open', this.checked);
+  if(!this.checked) resetSplitBox();
+});
+
+document.getElementById('split-generate').addEventListener('click', function(){
+  const count = Math.max(1, Math.min(10, parseInt(document.getElementById('split-count').value || '1', 10)));
+  splitPeopleWrap.innerHTML = '';
+  for(let i = 0; i < count; i++){
+    addSplitRow();
+  }
+  updateSplitSummary();
+});
+
+document.getElementById('split-equal').addEventListener('click', function(){
+  const total = parseFloat(document.getElementById('exp-amount').value || '0');
+  const rows = splitPeopleWrap.querySelectorAll('.split-person');
+  const peopleCount = rows.length;
+  if(peopleCount === 0 || total <= 0) return;
+  // Split total equally among (you + peopleCount) shares, others get 1 share each
+  const shareEach = Math.round((total / (peopleCount + 1)) * 100) / 100;
+  rows.forEach(row => { row.querySelector('.split-share').value = shareEach; });
+  updateSplitSummary();
+});
+
+function addSplitRow(name, share){
+  const row = document.createElement('div');
+  row.className = 'split-person';
+  row.innerHTML = `
+    <input type="text" class="split-name" placeholder="Person's name" value="${name || ''}">
+    <input type="number" class="split-share" placeholder="Their share (₹)" step="0.01" min="0" value="${share || ''}">
+    <button type="button" class="split-remove">Remove</button>
+  `;
+  row.querySelector('.split-remove').addEventListener('click', () => { row.remove(); updateSplitSummary(); });
+  row.querySelectorAll('input').forEach(inp => inp.addEventListener('input', updateSplitSummary));
+  splitPeopleWrap.appendChild(row);
+}
+
+function updateSplitSummary(){
+  const total = parseFloat(document.getElementById('exp-amount').value || '0');
+  const rows = splitPeopleWrap.querySelectorAll('.split-person');
+  let splitTotal = 0;
+  rows.forEach(row => { splitTotal += parseFloat(row.querySelector('.split-share').value || '0'); });
+  const yourShare = total - splitTotal;
+  if(rows.length === 0){
+    splitSummary.textContent = '';
+    return;
+  }
+  splitSummary.textContent = `Others' shares total ₹${splitTotal.toLocaleString('en-IN')} — your share ≈ ₹${yourShare.toLocaleString('en-IN')}`;
+  splitSummary.classList.toggle('bad', yourShare < 0);
+}
+
+function resetSplitBox(){
+  splitToggle.checked = false;
+  splitBox.classList.remove('open');
+  splitPeopleWrap.innerHTML = '';
+  splitSummary.textContent = '';
+  document.getElementById('split-count').value = 1;
+}
+
+document.getElementById('exp-amount').addEventListener('input', updateSplitSummary);
+
+document.getElementById('form-Expenses').addEventListener('submit', function(e){
+  e.preventDefault();
+  const data = formDataToObject(this);
+  const payload = { sheet: 'Expenses', ...data };
+
+  if(splitToggle.checked){
+    const rows = splitPeopleWrap.querySelectorAll('.split-person');
+    const splits = [];
+    let ok = true;
+    rows.forEach(row => {
+      const person = row.querySelector('.split-name').value.trim();
+      const share = parseFloat(row.querySelector('.split-share').value || '0');
+      if(!person || share <= 0) ok = false;
+      splits.push({ person, share });
+    });
+    if(!ok || splits.length === 0){
+      showMsg('Fill in a name and a positive share for every person in the split.', false);
+      return;
+    }
+    const splitTotal = splits.reduce((s, x) => s + x.share, 0);
+    if(splitTotal > parseFloat(data.amount)){
+      showMsg('The split shares add up to more than the total expense amount.', false);
+      return;
+    }
+    payload.splits = splits;
+  }
+
+  submitEntry('Expenses', payload, this, data.category, data.amount);
+});
+
+/* ---------------- init ---------------- */
+initDates();
+setConnectionStatus();
+populateAccountDropdowns();
+</script>
+
+</body>
+</html>
